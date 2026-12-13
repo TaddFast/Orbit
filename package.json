@@ -1,0 +1,32 @@
+{
+  "name": "orbit",
+  "version": "1.0.0",
+  "description": "Orbit group chat",
+  "main": "main.js",
+  "author": "Orbit",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "app.orbit.chat",
+    "productName": "Orbit",
+    "files": ["main.js", "preload.js", "www/**/*"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "publish": [
+      { "provider": "github", "owner": "TaddFast", "repo": "orbit" }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}
