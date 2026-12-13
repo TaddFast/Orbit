@@ -1,6 +1,6 @@
 {
   "name": "orbit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Orbit group chat",
   "main": "main.js",
   "author": "Orbit",
@@ -14,11 +14,24 @@
   "build": {
     "appId": "app.orbit.chat",
     "productName": "Orbit",
-    "files": ["main.js", "preload.js", "www/**/*"],
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": true, "perMachine": false },
+    "files": [
+      "main.js",
+      "preload.js",
+      "www/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
     "publish": [
-      { "provider": "github", "owner": "TaddFast", "repo": "orbit" }
+      {
+        "provider": "github",
+        "owner": "TaddFast",
+        "repo": "orbit"
+      }
     ]
   },
   "dependencies": {
