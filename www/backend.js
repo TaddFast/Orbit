@@ -186,7 +186,12 @@
       if (name === 'db') return db;
       if (name === 'user') {
         const u = await ensureUser();
-        return { id: async () => u.id, isOwner: async () => false, can: async () => true, profiles: async () => ({}) };
+        return {
+          id: async () => u.id, isOwner: async () => false, can: async () => true, profiles: async () => ({}),
+          email: async () => u.email || '',
+          signOut: async () => { await sb.auth.signOut(); location.reload(); },
+          changePassword: async (pw) => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; },
+        };
       }
       if (name === 'room') { const u = await ensureUser(); return roomObj || (roomObj = makeRoom(u.id)); }
       throw new Error('unsupported');

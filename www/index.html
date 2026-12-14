@@ -108,7 +108,8 @@ button.sidehead:hover{background:var(--hover)}
 .mh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .name{font-weight:600;cursor:pointer;background:none;padding:0;text-align:left}.name:hover{text-decoration:underline}
 .mh time{font-size:11.5px;color:var(--dim)}
-.tag{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;background:var(--sel);color:var(--soft);vertical-align:1px}
+.tag{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;background:var(--sel);color:var(--soft);vertical-align:1px;flex:none}
+.nm{display:flex;align-items:center;gap:6px;min-width:0}.nm>.cut{min-width:0}
 .text{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft);line-height:1.45}
 .text a{color:var(--ac)}
 .text code{font:13px var(--mono);background:var(--pop);border:1px solid var(--line);border-radius:4px;padding:0 4px}
@@ -653,6 +654,46 @@ function setTyping(on){
 }
 addEventListener('visibilitychange',()=>{setPresence();markRead();});
 
+/* ---------- desktop notifications and taskbar badge ---------- */
+function popNotice(title,body,tag,fn){
+  try{
+    if(typeof Notification==='undefined')return false;
+    if(Notification.permission==='default')Notification.requestPermission();
+    if(Notification.permission!=='granted')return false;
+    const n=new Notification(title,{body,tag});
+    n.onclick=()=>{window.orbitDesktop?.focus?.();window.focus();fn&&fn();};
+    return true;
+  }catch(e){return false;}
+}
+function notifyNew(prev,cur){
+  if(S.prefs.notify===false||S.users[S.uid]?.pres==='dnd')return;
+  for(const c in cur){
+    const a=cur[c],b=prev[c];
+    if(!a.t||a.t<=(b?.t||0)||a.by===S.uid)continue;
+    let body,fn;
+    if(c.startsWith('dm.')){
+      if(!c.split('.').includes(S.uid))continue;
+      body='sent you a message';fn=()=>go('home',c);
+    }else{
+      const hit=myServers().find(([,sv])=>sv.ch?.[c]&&!sv.ch[c].gone);
+      if(!hit||(a.men?.[S.uid]||0)<a.t)continue;
+      body='mentioned you in #'+hit[1].ch[c].name+' · '+hit[1].name;fn=()=>go(hit[0],c);
+    }
+    if(!document.hidden&&document.hasFocus()&&S.chKey===c)continue;
+    if(popNotice(nameOf(a.by),body,c,fn)){play('chime');window.orbitDesktop?.flash?.();}
+  }
+}
+let badgeN=-1;
+function setBadge(n){
+  if(!window.orbitDesktop?.setBadge||n===badgeN)return;
+  badgeN=n;let url='';
+  if(n){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');
+    g.fillStyle='#f2555f';g.beginPath();g.arc(16,16,16,0,7);g.fill();
+    g.fillStyle='#fff';g.font='bold '+(n>99?13:n>9?17:21)+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n>99?'99+':String(n),16,17);
+    url=c.toDataURL('image/png');}
+  window.orbitDesktop.setBadge(url,n);
+}
+
 /* ---------- sounds ---------- */
 let actx;
 const SOUNDS={pop:['🫧 Pop',[[660,0,.09],[990,.05,.08]]],horn:['📯 Horn',[[233,0,.5,'sawtooth'],[294,0,.5,'sawtooth']]],win:['🏆 Win',[[523,0,.12],[659,.12,.12],[784,.24,.3]]],fail:['💀 Fail',[[311,0,.2,'square'],[277,.2,.2,'square'],[233,.4,.45,'square']]],drum:['🥁 Drum',[[90,0,.18,'triangle'],[90,.2,.18,'triangle'],[60,.42,.35,'triangle']]],chime:['✨ Chime',[[1047,0,.3],[1319,.1,.3],[1568,.2,.5]]]};
@@ -686,7 +727,7 @@ function render(switched){
   if(s&&S.view.ch&&(!s.ch[S.view.ch]||s.ch[S.view.ch].gone))return go(S.view.space,null);
   applyPrefs();renderRail();renderSide();renderMe();renderHead();renderMain(switched);renderMembers();
   const n=Object.keys(S.activity).filter(c=>mentioned(c)&&(c.startsWith('dm.')?c.split('.').includes(S.uid):myServers().some(([,s])=>s.ch[c]))).length;
-  document.title=(n?'('+n+') ':'')+'Orbit';
+  document.title=(n?'('+n+') ':'')+'Orbit';setBadge(n);
 }
 function applyPrefs(){
   const r=document.documentElement,p=S.prefs;
@@ -752,7 +793,7 @@ const inVoice=c=>{const l=Object.keys(S.peers).filter(u=>u!==S.uid&&S.peers[u].v
 function renderMe(){
   const u=S.users[S.uid]||{},el=$('#me');
   const parts=[h('button',{class:'who',type:'button',onclick:mePop,'aria-haspopup':'dialog'},
-    avatar(S.uid,34,true),h('span',{class:'grow'},h('b',{class:'cut',style:'display:block'},nameOf(S.uid)),h('small',{class:'cut'},S.voice?'In a lounge':u.status||STATUS[u.pres||'online']))),
+    avatar(S.uid,34,true),h('span',{class:'grow'},h('span',{class:'nm'},h('b',{class:'cut'},nameOf(S.uid)),tagChip(S.uid)),h('small',{class:'cut'},S.voice?'In a lounge':u.status||STATUS[u.pres||'online']))),
     ib('mic',S.muted?'Unmute':'Mute',()=>{S.muted=!S.muted;if(!S.muted)S.deaf=false;setPresence();render();},S.muted?'off':''),
     ib('head',S.deaf?'Undeafen':'Deafen',()=>{S.deaf=!S.deaf;S.muted=S.deaf;setPresence();render();},S.deaf?'off':''),
     ib('gear','User settings',()=>openSettings('Profile'))];
@@ -798,7 +839,7 @@ function renderMembers(){
   take('Offline',ids.filter(i=>statusOf(i)==='offline'));
   m.replaceChildren(...groups.flatMap(([t,l])=>[h('h4',null,t+' — '+l.length),...l.map(i=>{
     const u=S.users[i]||{},name=h('b',{class:'cut',style:'display:block;font-weight:600;color:'+(nameColour(i,sid)||'var(--soft)')},nameOf(i,sid));
-    const row=item({label:h('span',null,name,u.status?h('small',{class:'cut dim',style:'display:block;font-size:12px'},u.status):null),icon:avatar(i,32,statusOf(i)!=='offline'),fn:()=>{},menu:e=>memberMenu(e,sid,i)});
+    const row=item({label:h('span',null,h('span',{class:'nm'},name,tagChip(i)),u.status?h('small',{class:'cut dim',style:'display:block;font-size:12px'},u.status):null),icon:avatar(i,32,statusOf(i)!=='offline'),fn:()=>{},menu:e=>memberMenu(e,sid,i)});
     row.onclick=e=>profilePop(e,i,sid);if(t==='Offline')row.classList.add('offline');return row;})]));
   m.scrollTop=keep;
 }
@@ -1204,14 +1245,28 @@ function openSettings(page){
       const sz=select([['13','Small'],['15','Default'],['17','Large']],String(p.size));sz.onchange=()=>upd('size',+sz.value);
       const chk=h('input',{type:'checkbox',checked:p.compact,onchange:()=>upd('compact',chk.checked)});
       f.append(field('Theme',th),h('div',{class:'f'},'Accent colour',sw),field('Or pick any colour',h('input',{type:'color',value:p.accent,oninput:e=>upd('accent',e.target.value)})),field('Text size',sz),h('label',{class:'check'},chk,'Compact messages'));
-    }else if(page==='Sounds'){
+    }else if(page==='Notifications'){
+      const nt=h('input',{type:'checkbox',checked:p.notify!==false,onchange:()=>upd('notify',nt.checked)});
       const chk=h('input',{type:'checkbox',checked:p.sounds,onchange:()=>upd('sounds',chk.checked)});
-      f.append(h('label',{class:'check'},chk,'Play lounge sounds'),h('div',null,btn('Test sound',()=>play('win'),'ghost')));
+      f.append(sect('Desktop notifications','Get a pop-up and a taskbar badge for direct messages and @mentions when you’re not looking at that chat. Do not disturb mutes them.',
+        h('label',{class:'check'},nt,'Show desktop notifications'),
+        h('div',null,btn('Send a test notification',()=>{if(!popNotice('Orbit','Notifications are working.','test'))toast('Notifications are blocked or unavailable here.');},'ghost'))),
+        sect('Sounds',null,h('label',{class:'check'},chk,'Play notification and lounge sounds'),h('div',null,btn('Test sound',()=>play('win'),'ghost'))));
+    }else if(page==='Account'){
+      const U=S.user;
+      if(!U?.signOut)f.append(sect('Offline preview','You aren’t signed in, so everything stays on this device.'));
+      else{
+        const em=h('p',null,'Signed in');U.email().then(e=>{if(e)em.textContent='Signed in as '+e;});
+        const pw=h('input',{type:'password',placeholder:'New password (6+ characters)',minLength:6,autocomplete:'new-password'});
+        f.append(sect('Account',null,em),
+          sect('Change password',null,pw,h('div',null,btn('Update password',async()=>{if(pw.value.length<6)return toast('Use at least 6 characters.');try{await U.changePassword(pw.value);pw.value='';toast('Password updated');}catch(e){toast(e.message||'Couldn’t change the password.');}}))),
+          sect('Log out','You’ll need your email and password to sign back in.',h('div',null,btn('Log out',()=>confirmBox('Log out','You will be signed out of Orbit on this device.','Log out',()=>U.signOut()),'danger'))));
+      }
     }else{
       f.append(...[['Ctrl / ⌘ + K','Jump to a channel or person'],['Enter','Send'],['Shift + Enter','New line'],['↑ in an empty box','Edit your last message'],['Esc','Cancel reply or edit, close windows'],['/','Commands'],['@','Mention someone'],['**bold** *italic* __underline__ ~~strike~~','Text styles'],['||spoiler||  `code`  > quote','More styles'],['Shift + Delete message','Delete without asking']].map(([k,v])=>h('div',{class:'row',style:'justify-content:space-between'},h('code',{style:'font:13px var(--mono)'},k),h('span',{class:'dim'},v))));
     }
   }
-  shell(['Profile','Appearance','Sounds','Shortcuts'],page,openSettings,[f,page==='Profile'?prev:null]);
+  shell(['Profile','Appearance','Notifications','Account','Shortcuts'],page,openSettings,[f,page==='Profile'?prev:null]);
 }
 function openServerSettings(sid,page){
   const s=S.servers[sid],f=h('div',{class:'form'}),path='servers/'+sid;
@@ -1297,7 +1352,7 @@ function blocked(title,text){$('#root').replaceChildren(h('div',{class:'hero'},h
   };
   S.db.collection('users').onSnapshot(q=>{if(!q.docs.length&&q.metadata.fromCache)return;const u={};q.docs.forEach(d=>u[d.id]=d.data()||{});S.users=u;S.loaded.users=true;loadNames();ready();},fail);
   S.db.collection('servers').onSnapshot(q=>{if(!q.docs.length&&q.metadata.fromCache)return;const o={};q.docs.forEach(d=>o[d.id]=d.data());S.servers=o;S.loaded.servers=true;ready();if(entered)subscribeChannel();},fail);
-  S.db.collection('activity').onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data()||{});S.activity=o;if(entered){markRead();schedule();}},fail);
+  S.db.collection('activity').onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data()||{});const prev=S.activity,first=!S.actReady;S.actReady=true;S.activity=o;if(entered){if(!first)notifyNew(prev,o);markRead();schedule();}},fail);
   S.db.doc('data/users/'+S.uid+'/prefs').get().then(d=>{if(d.exists){const p=clone(d.data());S.prefs={...S.prefs,...p,read:p.read||{},saved:p.saved||{}};}},()=>{}).then(()=>{S.loaded.prefs=true;ready();});
   setTimeout(()=>{if(!entered&&!(S.loaded.users&&S.loaded.servers))blocked('Still connecting','The shared data hasn’t arrived yet. Check your connection; this page will continue when it does.');},12000);
 })();
