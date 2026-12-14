@@ -25,6 +25,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: ['--orbit-version=' + app.getVersion()],
     },
   });
   win.loadFile(path.join(__dirname, 'www', 'index.html'));

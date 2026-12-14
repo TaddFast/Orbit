@@ -1100,11 +1100,11 @@ function renderPage(switched){
         ...outg.map(i=>person(i,'Request sent',btn('Cancel',()=>removeFriend(i),'ghost'))));
       if(!inc.length&&!outg.length)page.append(h('p',{class:'dim'},'No pending requests.'));
     }else{
-      const res=h('div'),i=h('input',{placeholder:'Search by display name','aria-label':'Search people',oninput:()=>draw()});
+      const res=h('div'),i=h('input',{placeholder:'Search by display name or @username','aria-label':'Search people',oninput:()=>draw()});
       const draw=()=>{const q=i.value.trim().toLowerCase();
         const mine=new Set(myServers().flatMap(([,s])=>membersOf(s)));
-        const l=Object.keys(S.users).filter(id=>id!==S.uid&&!isFriend(id)&&(q?nameOf(id).toLowerCase().includes(q):mine.has(id))).slice(0,20);
-        res.replaceChildren(h('h3',null,q?'Results':'People from your servers'),...l.map(id=>{const shared=myServers().filter(([,s])=>membersOf(s).includes(id)).length;return person(id,shared?'In '+shared+' of your servers':'On this Orbit',btn(S.users[S.uid]?.fr?.[id]?'Sent':'Add friend',()=>{addFriend(id);},S.users[S.uid]?.fr?.[id]?'ghost':''));}),
+        const l=Object.keys(S.users).filter(id=>id!==S.uid&&!isFriend(id)&&(q?nameOf(id).toLowerCase().includes(q.replace(/^@/,''))||(window.orbitNames?.[id]||'').includes(q.replace(/^@/,'')):mine.has(id))).slice(0,20);
+        res.replaceChildren(h('h3',null,q?'Results':'People from your servers'),...l.map(id=>{const shared=myServers().filter(([,s])=>membersOf(s).includes(id)).length;return person(id,(window.orbitNames?.[id]?'@'+window.orbitNames[id]+' · ':'')+(shared?'In '+shared+' of your servers':'On this Orbit'),btn(S.users[S.uid]?.fr?.[id]?'Sent':'Add friend',()=>{addFriend(id);},S.users[S.uid]?.fr?.[id]?'ghost':''));}),
           l.length?'':h('p',{class:'dim'},q?'Nobody by that name has joined this Orbit.':'Nobody to suggest yet. People show up here once they join.'));};
       page.append(h('h2',{style:'font:600 20px var(--disp);margin-bottom:12px'},'Add a friend'),i,h('div',{style:'height:18px'}),res);draw();
     }
@@ -1358,5 +1358,6 @@ function blocked(title,text){$('#root').replaceChildren(h('div',{class:'hero'},h
 })();
 
 </script>
+<script src="extras.js"></script>
 
 </body></html>

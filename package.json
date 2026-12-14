@@ -1,6 +1,6 @@
 {
   "name": "orbit",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Orbit group chat",
   "main": "main.js",
   "author": "Orbit",
@@ -20,7 +20,8 @@
       "www/**/*"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "www/icon.png"
     },
     "nsis": {
       "oneClick": true,

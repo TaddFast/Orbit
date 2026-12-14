@@ -14,6 +14,7 @@
     auth: { persistSession: true, autoRefreshToken: true },
     realtime: { params: { eventsPerSecond: 20 } },
   });
+  window.orbitSB = sb;
   const T = 'docs';
 
   /* ---------- sign in ---------- */
